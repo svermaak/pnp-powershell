@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - Added `Add/Get/Remove-TeamsChannelApp` cmdlets to handle operations with shared channels.
+- Added `-AdministrativeUnit` to `New-PnPMicrosoft365Group` to create the Microsoft 365 Group inside an Entra ID administrative unit, so a caller having the Groups Administrator or User Administrator role scoped to only that administrative unit can create it.
 
 ### Changed
 - Changed `Submit-PnPSearchQuery -All` to sort by lowercase `docid` without brackets.
