@@ -15,6 +15,7 @@ online version: https://pnp.github.io/powershell/cmdlets/New-PnPMicrosoft365Grou
 
   * Microsoft Graph API : One of Directory.ReadWrite.All, Group.Create, Group.ReadWrite.All
   * Microsoft Graph API : Directory.ReadWrite.All is required when setting PreferredDataLocation
+  * Microsoft Graph API : When using -AdministrativeUnit, AdministrativeUnit.Read.All together with one of Group.Create, Group.ReadWrite.All. The caller also needs the Groups Administrator or User Administrator role in Entra ID, which may be scoped to the administrative unit, and an application also needs to be able to read the directory through the Directory Readers role or Directory.Read.All
 
 Creates a new Microsoft 365 Group
 
@@ -24,18 +25,20 @@ Creates a new Microsoft 365 Group
 
 ```powershell
 New-PnPMicrosoft365Group -DisplayName <String> -Description <String> -MailNickname <String>
- [-Owners <String[]>] [-Members <String[]>] [-IsPrivate] [-LogoPath <String>] [-CreateTeam] [-HideFromAddressLists <Boolean>] [-HideFromOutlookClients <Boolean>] [-ResourceBehaviorOptions <TeamResourceBehaviorOptions>] [-MailEnabled <Boolean>] [-PreferredDataLocation <String>] [-Force] [-SensitivityLabels <GUID[]>] [-Connection <PnPConnection>]
+ [-Owners <String[]>] [-Members <String[]>] [-IsPrivate] [-LogoPath <String>] [-CreateTeam] [-HideFromAddressLists <Boolean>] [-HideFromOutlookClients <Boolean>] [-ResourceBehaviorOptions <TeamResourceBehaviorOptions>] [-MailEnabled <Boolean>] [-PreferredDataLocation <String>] [-Force] [-SensitivityLabels <GUID[]>] [-AdministrativeUnit <AdministrativeUnitPipeBind>] [-Connection <PnPConnection>]
 ```
 
 ### Dynamic membership
 
 ```powershell
-New-PnPMicrosoft365Group -DisplayName <String> -Description <String> -MailNickname <String> -DynamicMembershipRule <String> [-DynamicMembershipRuleProcessingState <DynamicMembershipRuleProcessingState>] [-Owners <String[]>] [-IsPrivate] [-LogoPath <String>] [-CreateTeam] [-HideFromAddressLists <Boolean>] [-HideFromOutlookClients <Boolean>] [-ResourceBehaviorOptions <TeamResourceBehaviorOptions>] [-PreferredDataLocation <String>] [-Force] [-SensitivityLabels <GUID[]>] [-Connection <PnPConnection>]
+New-PnPMicrosoft365Group -DisplayName <String> -Description <String> -MailNickname <String> -DynamicMembershipRule <String> [-DynamicMembershipRuleProcessingState <DynamicMembershipRuleProcessingState>] [-Owners <String[]>] [-IsPrivate] [-LogoPath <String>] [-CreateTeam] [-HideFromAddressLists <Boolean>] [-HideFromOutlookClients <Boolean>] [-ResourceBehaviorOptions <TeamResourceBehaviorOptions>] [-PreferredDataLocation <String>] [-Force] [-SensitivityLabels <GUID[]>] [-AdministrativeUnit <AdministrativeUnitPipeBind>] [-Connection <PnPConnection>]
 ```
 
 ## DESCRIPTION
 
 Allows to create a new Microsoft 365 Group. It can have an assigned membership or a dynamically defined membership.
+
+By providing `-AdministrativeUnit`, the group is created inside an Entra ID administrative unit and is a member of it from the moment it exists. This allows a user or an application having the Groups Administrator or User Administrator role scoped to only that administrative unit to create the group, without needing these roles on the entire tenant and without needing the Privileged Role Administrator role and the AdministrativeUnit.ReadWrite.All permission to add the group to the administrative unit afterwards. Restricted management administrative units can only contain security groups, so a Microsoft 365 Group cannot be created in one.
 
 ## EXAMPLES
 
@@ -88,7 +91,28 @@ New-PnPMicrosoft365Group -DisplayName $displayName -Description $description -Ma
 
 Creates a Microsoft 365 Group with all the users having HR in the department field of their profile as members. It will be active and will add users matching the criteria as members.
 
+### EXAMPLE 8
+```powershell
+New-PnPMicrosoft365Group -DisplayName $displayName -Description $description -MailNickname $nickname -AdministrativeUnit "Marketing"
+```
+
+Creates a public Microsoft 365 Group with an assigned membership inside the Entra ID administrative unit having the display name "Marketing". The id of the administrative unit can be provided as well.
+
 ## PARAMETERS
+
+### -AdministrativeUnit
+The id or the display name of the Entra ID administrative unit to create the Microsoft 365 Group in. The group will be a member of the administrative unit as soon as it has been created. If omitted, the group will be created at the level of the tenant. A display name must match exactly one administrative unit.
+
+```yaml
+Type: AdministrativeUnitPipeBind
+Parameter Sets: (All)
+
+Required: False
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
 
 ### -CreateTeam
 Creates a Microsoft Teams team associated with created group
@@ -333,3 +357,4 @@ Accept wildcard characters: False
 
 [Microsoft 365 Patterns and Practices](https://aka.ms/m365pnp)
 [Microsoft Graph documentation](https://learn.microsoft.com/graph/api/group-post-groups)
+[Microsoft Graph documentation on creating a group in an administrative unit](https://learn.microsoft.com/graph/api/administrativeunit-post-members)

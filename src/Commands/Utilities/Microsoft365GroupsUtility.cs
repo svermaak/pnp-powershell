@@ -1,12 +1,17 @@
 using PnP.Framework.Diagnostics;
 using PnP.PowerShell.Commands.Model;
+using PnP.PowerShell.Commands.Model.AzureAD;
+using PnP.PowerShell.Commands.Model.Graph;
 using PnP.PowerShell.Commands.Utilities.REST;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Management.Automation;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Threading;
 
 namespace PnP.PowerShell.Commands.Utilities
@@ -607,7 +612,7 @@ namespace PnP.PowerShell.Commands.Utilities
             return null;
         }
 
-        internal static Microsoft365Group Create(ApiRequestHelper requestHelper, Microsoft365Group group, bool createTeam, string logoPath, string[] owners, string[] members, bool? hideFromAddressLists, bool? hideFromOutlookClients, List<string> sensitivityLabels)
+        internal static Microsoft365Group Create(ApiRequestHelper requestHelper, Microsoft365Group group, bool createTeam, string logoPath, string[] owners, string[] members, bool? hideFromAddressLists, bool? hideFromOutlookClients, List<string> sensitivityLabels, AdministrativeUnit administrativeUnit = null)
         {
             if (owners != null && owners.Length > 0)
             {
@@ -636,7 +641,7 @@ namespace PnP.PowerShell.Commands.Utilities
                 group.AssignedLabels = assignedLabels;
             }
 
-            var newGroup = requestHelper.Post("v1.0/groups", group);
+            var newGroup = administrativeUnit == null ? requestHelper.Post("v1.0/groups", group) : CreateInAdministrativeUnit(requestHelper, group, administrativeUnit);
 
             if (hideFromAddressLists.HasValue || hideFromOutlookClients.HasValue)
             {
@@ -654,6 +659,57 @@ namespace PnP.PowerShell.Commands.Utilities
             }
 
             return newGroup;
+        }
+
+        /// <summary>
+        /// Creates the group as a member of an administrative unit, so that an administrator or application of which the role is scoped to that administrative unit can create it
+        /// </summary>
+        /// <seealso cref="https://learn.microsoft.com/graph/api/administrativeunit-post-members"/>
+        private static Microsoft365Group CreateInAdministrativeUnit(ApiRequestHelper requestHelper, Microsoft365Group group, AdministrativeUnit administrativeUnit)
+        {
+            // Same serialization as ApiRequestHelper.Post<T> uses for the tenant level creation, so both paths send the same group
+            var groupProperties = JsonSerializer.SerializeToNode(group, new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }).AsObject();
+
+            // The members endpoint accepts users and groups, Microsoft Graph returns a HTTP 400 if the type is not stated
+            var payload = new JsonObject { ["@odata.type"] = "#microsoft.graph.group" };
+            foreach (var property in groupProperties.ToList())
+            {
+                groupProperties.Remove(property.Key);
+                payload.Add(property.Key, property.Value);
+            }
+
+            var content = new StringContent(payload.ToJsonString());
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+
+            try
+            {
+                return requestHelper.Post<Microsoft365Group>($"v1.0/directory/administrativeUnits/{administrativeUnit.Id}/members", content);
+            }
+            catch (GraphException e)
+            {
+                var hint = GetCreateInAdministrativeUnitFailureHint(e.HttpResponse?.StatusCode, administrativeUnit);
+                if (hint == null)
+                {
+                    throw;
+                }
+                throw new PSInvalidOperationException($"Creating the Microsoft 365 Group in the administrative unit '{administrativeUnit.DisplayName ?? administrativeUnit.Id.ToString()}' failed{(string.IsNullOrEmpty(e.Error?.Message) ? "" : $": {e.Error.Message}")}. {hint}", e);
+            }
+        }
+
+        /// <summary>
+        /// Returns what the caller can do about a failed creation of a group in an administrative unit, or NULL if there is nothing to add to the message from Microsoft Graph
+        /// </summary>
+        internal static string GetCreateInAdministrativeUnitFailureHint(HttpStatusCode? statusCode, AdministrativeUnit administrativeUnit)
+        {
+            if (administrativeUnit.IsMemberManagementRestricted == true)
+            {
+                return "This is a restricted management administrative unit, which can only contain users, devices and security groups, not Microsoft 365 Groups.";
+            }
+            if (statusCode == HttpStatusCode.Forbidden)
+            {
+                return "The caller needs the Groups Administrator or User Administrator role scoped to this administrative unit. An application also needs access to read the directory, through the Directory Readers role or the Directory.Read.All permission.";
+            }
+            return null;
         }
 
         internal static void UploadLogoAsync(ApiRequestHelper requestHelper, Guid groupId, string logoPath)

@@ -1,6 +1,7 @@
 ﻿using Microsoft.SharePoint.Client;
 using PnP.PowerShell.Commands.Attributes;
 using PnP.PowerShell.Commands.Base;
+using PnP.PowerShell.Commands.Base.PipeBinds;
 using PnP.PowerShell.Commands.Model;
 using PnP.PowerShell.Commands.Utilities;
 using System;
@@ -12,6 +13,7 @@ namespace PnP.PowerShell.Commands.Microsoft365Groups
     [Cmdlet(VerbsCommon.New, "PnPMicrosoft365Group", DefaultParameterSetName = ParameterSet_AssignedMembers)]
     [RequiredApiDelegatedOrApplicationPermissions("graph/Group.ReadWrite.All")]
     [RequiredApiDelegatedOrApplicationPermissions("graph/Directory.ReadWrite.All")]
+    [RequiredApiApplicationPermissions("graph/Group.Create", "graph/AdministrativeUnit.Read.All")]
     public class NewPnPMicrosoft365Group : PnPGraphCmdlet
     {
         private const string ParameterSet_AssignedMembers = "Assigned membership";
@@ -85,6 +87,10 @@ namespace PnP.PowerShell.Commands.Microsoft365Groups
         [Parameter(Mandatory = false, ParameterSetName = ParameterSet_AssignedMembers)]
         [Parameter(Mandatory = false, ParameterSetName = ParameterSet_DynamicMembers)]
         public SwitchParameter SecurityEnabled;
+
+        [Parameter(Mandatory = false, ParameterSetName = ParameterSet_AssignedMembers)]
+        [Parameter(Mandatory = false, ParameterSetName = ParameterSet_DynamicMembers)]
+        public AdministrativeUnitPipeBind AdministrativeUnit;
 
         [Parameter(Mandatory = true, ParameterSetName = ParameterSet_DynamicMembers)]
         public string DynamicMembershipRule { get; set; }
@@ -174,7 +180,10 @@ namespace PnP.PowerShell.Commands.Microsoft365Groups
                     }
                 }
 
-                var group = Microsoft365GroupsUtility.Create(GraphRequestHelper, newGroup, CreateTeam, LogoPath, Owners, Members, HideFromAddressLists, HideFromOutlookClients, Labels);
+                // Looked up before creating anything, so an administrative unit that cannot be found does not leave a group behind
+                var administrativeUnit = ParameterSpecified(nameof(AdministrativeUnit)) ? AdministrativeUnit.GetAdministrativeUnit(GraphRequestHelper) : null;
+
+                var group = Microsoft365GroupsUtility.Create(GraphRequestHelper, newGroup, CreateTeam, LogoPath, Owners, Members, HideFromAddressLists, HideFromOutlookClients, Labels, administrativeUnit);
 
                 var updatedGroup = Microsoft365GroupsUtility.GetGroup(GraphRequestHelper, group.Id.Value, true, false, false, true);
 
