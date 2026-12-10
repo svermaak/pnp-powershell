@@ -19,7 +19,7 @@ namespace PnP.PowerShell.Commands
     // unconditionally so that path is validated, the delegated equivalent is surfaced informationally to avoid warning on the two site types that never call Graph.
     [ApiPermissionsDependOnResource(
         ParameterName = nameof(Type),
-        Remarks = "Microsoft Graph is only called for -Type TeamSite, to create the Microsoft 365 group behind the site. That needs Group.ReadWrite.All, as a delegated permission when connecting delegated or as the application permission declared on this cmdlet. A communication site and a team site without a Microsoft 365 group are created through SharePoint only and do not use the Microsoft Graph permission, even though it is listed above.",
+        Remarks = "Microsoft Graph is only called for -Type TeamSite, to create the Microsoft 365 group behind the site. That needs Group.ReadWrite.All, as a delegated permission when connecting delegated or as the application permission declared on this cmdlet. A communication site and a team site without a Microsoft 365 group are created through SharePoint only and do not use the Microsoft Graph permission, even though it is listed above. Passing -AdministrativeUnit additionally needs AdministrativeUnit.Read.All, and when connecting delegated a Groups Administrator or User Administrator role; it is not declared on this cmdlet as it is only needed when that parameter is used.",
         DocumentationUrl = "https://pnp.github.io/powershell/cmdlets/New-PnPSite.html")]
     public class NewSite : PnPSharePointCmdlet, IDynamicParameters
     {
@@ -149,6 +149,13 @@ namespace PnP.PowerShell.Commands
                 if (ParameterSpecified(nameof(HubSiteId)))
                 {
                     teamSiteOptions.HubSiteId = HubSiteId;
+                }
+
+                if (ParameterSpecified(nameof(TeamSiteParameters.AdministrativeUnit)))
+                {
+                    // Creating the group inside the administrative unit rather than moving it there afterwards
+                    // keeps the caller on AdministrativeUnit.Read.All instead of AdministrativeUnit.ReadWrite.All.
+                    teamSiteOptions.AdministrativeUnitId = _teamSiteParameters.AdministrativeUnit;
                 }
 
                 if (ParameterSpecified("SiteAlias"))
@@ -350,6 +357,9 @@ namespace PnP.PowerShell.Commands
 
             [Parameter(Mandatory = false, ParameterSetName = ParameterSet_TEAM)]
             public Guid SiteDesignId;
+
+            [Parameter(Mandatory = false, ParameterSetName = ParameterSet_TEAM)]
+            public Guid AdministrativeUnit;
         }
 
         public class TeamSiteWithoutMicrosoft365Group
