@@ -48,13 +48,24 @@ namespace PnP.PowerShell.Commands.Base
 
         private PnPContext _pnpContext { get; set; }
 
+        /// <summary>
+        /// Initialize the PnP Core context over Microsoft Graph rather than SharePoint REST. Set by
+        /// Connect-PnPOnline -InitializeContextViaGraph, for an application that holds only Microsoft
+        /// Graph permissions such as Graph Sites.Selected.
+        /// </summary>
+        internal bool InitializeContextViaGraph { get; set; }
+
         internal PnPContext PnPContext
         {
             get
             {
                 if (_pnpContext == null && Context != null)
                 {
-                    _pnpContext = PnPCoreSdk.Instance.GetPnPContext(Context);
+                    // The context is created lazily, on first use of a cmdlet that needs PnP Core, so the
+                    // option has to be carried on the connection rather than passed at connect time.
+                    _pnpContext = InitializeContextViaGraph
+                        ? PnPCoreSdk.Instance.GetPnPContext(Context, null, new PnPContextOptions { InitializeViaGraph = true })
+                        : PnPCoreSdk.Instance.GetPnPContext(Context);
                 }
                 return _pnpContext;
             }

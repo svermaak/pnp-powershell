@@ -101,6 +101,9 @@ namespace PnP.PowerShell.Commands.Base
         [Parameter(Mandatory = false, ParameterSetName = ParameterSet_OSLOGIN)]
         public PnPConnection Connection = PnPConnection.Current;
 
+        [Parameter(Mandatory = false)]
+        public SwitchParameter InitializeContextViaGraph;
+
         [Parameter(Mandatory = false, ParameterSetName = ParameterSet_CREDENTIALS)]
         public CredentialPipeBind Credentials;
 
@@ -410,6 +413,9 @@ namespace PnP.PowerShell.Commands.Base
 
             // Connection has been established
             LogDebug($"Connected");
+
+            // Carried on the connection because the PnP Core context is only created on first use.
+            newConnection.InitializeContextViaGraph = InitializeContextViaGraph.ToBool();
 
             if (newConnection.Url != null)
             {
