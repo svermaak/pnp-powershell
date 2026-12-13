@@ -80,7 +80,9 @@ namespace PnP.PowerShell.Commands.Base.PipeBinds
 
         internal PnPCore.IList GetList(PnPBatch batch, bool throwError = true, params System.Linq.Expressions.Expression<Func<PnPCore.IList, object>>[] selectors)
         {
-            var escapedName = _name.Replace("'", "''");
+            // _name is only set when the list was given by title or by url. It stays null for a Guid,
+            // for a CSOM List and for an IList, so it cannot be dereferenced before the branch that uses it.
+            var escapedName = _name?.Replace("'", "''");
 
             PnPCore.IList returnList = null;
             if (_corelist != null)
@@ -150,7 +152,9 @@ namespace PnP.PowerShell.Commands.Base.PipeBinds
 
         internal PnPCore.IList GetList(PnP.Core.Services.PnPContext context, params System.Linq.Expressions.Expression<Func<PnPCore.IList, object>>[] selectors)
         {
-            var escapedName = _name.Replace("'", "''");
+            // _name is only set when the list was given by title or by url. It stays null for a Guid,
+            // for a CSOM List and for an IList, so it cannot be dereferenced before the branch that uses it.
+            var escapedName = _name?.Replace("'", "''");
 
             PnPCore.IList returnList = null;
             if (_corelist != null)
